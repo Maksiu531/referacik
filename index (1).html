@@ -1,0 +1,518 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Licznik kWh</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;700&family=JetBrains+Mono:wght@500&family=Unbounded:wght@500;700&display=swap">
+<script>document.documentElement.classList.add('gate');</script>
+<style>
+/* Układ: ciemny pokój z lampą jako brama; po pociągnięciu sznurka światło rozlewa się kołem i odsłania szklaną stronę nad dryfującymi plamami barwy */
+:root{
+  --bg:#070a15; --ink:#eef2ff; --muted:#a8b2cf; --line:rgba(255,255,255,.17);
+  --amber:#ffc54d; --amber2:#ff8f3f; --teal:#4fe3d3; --violet:#8f7dff;
+  --glass:linear-gradient(135deg,rgba(255,255,255,.15),rgba(255,255,255,.04));
+  --display:"Unbounded",system-ui,sans-serif; --body:"Manrope",system-ui,sans-serif; --mono:"JetBrains Mono",ui-monospace,monospace;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html.gate,html.gate body{overflow:hidden;height:100%}
+body{background:var(--bg);color:var(--ink);font:17px/1.65 var(--body);margin:0}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--bg);z-index:10}
+h1,h2,h3{font-family:var(--display);font-weight:500;line-height:1.15;margin:0;text-wrap:balance}
+p{margin:0 0 1em;max-width:62ch}
+.wrap{max-width:1040px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+section{padding-block:clamp(36px,6vw,72px)}
+h2{font-size:clamp(1.5rem,3.8vw,2.2rem);margin-bottom:16px}
+h3{font-size:1.05rem;margin-bottom:8px}
+.eyebrow{display:inline-block;font:500 .74rem/1 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--amber);padding:8px 14px;border-radius:99px;background:rgba(255,197,77,.1);border:1px solid rgba(255,197,77,.25);margin-bottom:16px}
+.lead{color:var(--muted);font-size:1.1rem}
+em.hl{font-style:normal;background:linear-gradient(90deg,var(--amber),var(--amber2));-webkit-background-clip:text;background-clip:text;color:transparent}
+
+/* tło: dryfujące plamy światła */
+.bg{position:fixed;inset:0;overflow:hidden;z-index:-1;pointer-events:none}
+.blob{position:absolute;border-radius:50%;filter:blur(80px);opacity:.5;animation:drift 24s ease-in-out infinite alternate}
+.blob.b1{width:52vmax;height:52vmax;left:-14vmax;top:-12vmax;background:radial-gradient(circle,#ff9a3c,transparent 65%)}
+.blob.b2{width:48vmax;height:48vmax;right:-14vmax;bottom:-10vmax;background:radial-gradient(circle,#27d3c4,transparent 65%);animation-delay:-8s}
+.blob.b3{width:40vmax;height:40vmax;left:34vw;top:30vh;background:radial-gradient(circle,#7b66ff,transparent 65%);opacity:.38;animation-delay:-14s}
+@keyframes drift{to{transform:translate(9vw,7vh) scale(1.18)}}
+
+/* szkło */
+.glass{position:relative;border-radius:30px;background:var(--glass);-webkit-backdrop-filter:blur(20px) saturate(150%);backdrop-filter:blur(20px) saturate(150%);border:1px solid var(--line);box-shadow:inset 0 1px 0 rgba(255,255,255,.38),inset 0 -1px 0 rgba(255,255,255,.05),0 24px 60px rgba(0,0,0,.35)}
+.glass::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:radial-gradient(380px circle at var(--mx,25%) var(--my,0%),rgba(255,255,255,.2),transparent 45%)}
+.btn{font:700 .88rem var(--body);color:var(--ink);background:rgba(255,255,255,.12);border:1px solid var(--line);border-radius:99px;padding:10px 18px;cursor:pointer;display:inline-flex;gap:8px;align-items:center;transition:background .2s,transform .2s}
+.btn:hover{background:rgba(255,255,255,.22);transform:translateY(-1px)}
+.btn[aria-pressed="true"]{background:linear-gradient(135deg,var(--amber),var(--amber2));color:#1a1204;border-color:transparent}
+:focus-visible{outline:3px solid var(--amber);outline-offset:3px}
+
+/* pasek */
+.bar{position:sticky;top:calc(env(safe-area-inset-top,0px) + 10px);z-index:20;margin-top:14px;display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 8px 8px 22px;border-radius:99px}
+.brand{font:500 .95rem var(--display);display:flex;align-items:center;gap:10px}
+.brand i{width:12px;height:12px;border-radius:50%;background:var(--amber);box-shadow:0 0 16px 4px rgba(255,197,77,.7)}
+
+/* hero */
+.hero{padding-top:clamp(28px,5vw,56px)}
+.hero .grid{display:grid;grid-template-columns:1.15fr .85fr;gap:clamp(20px,4vw,48px);align-items:center}
+.hero .grid>*{min-width:0}
+.hero h1{font-size:clamp(1.9rem,5.2vw,3.5rem);letter-spacing:-.02em;margin-bottom:20px}
+.topic{display:inline-block;padding:10px 18px;border-radius:99px;font:500 .8rem/1.4 var(--mono);color:var(--muted)}
+.orbwrap{position:relative;width:min(100%,380px);aspect-ratio:1;margin:0 auto}
+.orb{position:absolute;inset:19%;border-radius:50%;display:grid;place-items:center;text-align:center;background:radial-gradient(circle at 32% 26%,rgba(255,255,255,.75),rgba(255,214,120,.38) 30%,rgba(255,150,60,.26) 62%,rgba(255,150,60,.06));border:1px solid rgba(255,255,255,.4);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);box-shadow:inset -22px -26px 54px rgba(255,140,50,.38),0 0 90px rgba(255,190,80,.5)}
+.orb b{font:700 clamp(1.3rem,4vw,1.9rem) var(--display);color:#fff;text-shadow:0 2px 20px rgba(255,140,50,.9)}
+.orb small{display:block;font:500 .72rem var(--mono);color:#ffeccb;letter-spacing:.1em}
+.orbit{position:absolute;inset:0}
+.chip{position:absolute;transform:translate(-50%,-50%)}
+.chip span{display:grid;place-items:center;width:52px;height:52px;border-radius:50%;font:700 .95rem var(--display);background:var(--glass);border:1px solid var(--line);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);box-shadow:inset 0 1px 0 rgba(255,255,255,.4),0 10px 24px rgba(0,0,0,.35)}
+.c1{left:50%;top:4%}.c2{left:89.8%;top:73%}.c3{left:10.2%;top:73%}
+@media(max-width:760px){.hero .grid{grid-template-columns:1fr}.orbwrap{width:min(78%,300px)}}
+
+/* karty wielkości */
+.three{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:18px;margin-top:26px}
+.card{padding:26px 24px;min-width:0;transition:transform .3s}
+.card .sym{font:500 2.4rem/1 var(--mono);color:var(--amber);margin-bottom:12px;display:block}
+.card .unit{font:500 .78rem var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--teal);display:block;margin-bottom:10px}
+.card p{color:var(--muted);font-size:.96rem;margin-bottom:14px}
+.card .f{font:500 1.05rem var(--mono);padding:10px 14px;border-radius:16px;background:rgba(0,0,0,.28);display:inline-block}
+
+/* kroki */
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:18px;margin-top:26px;counter-reset:st}
+.step{padding:24px;counter-increment:st;min-width:0}
+.step::after{content:counter(st);position:absolute;right:20px;top:14px;font:700 3rem/1 var(--display);color:rgba(255,255,255,.08)}
+.step p{color:var(--muted);font-size:.97rem;margin:0}
+.step .big{font:500 1.05rem var(--mono);color:var(--ink);margin-top:12px;display:block;overflow-wrap:anywhere}
+.eq{margin-top:20px;padding:26px 28px;text-align:center}
+.eq .line{font:500 clamp(1rem,3.4vw,1.7rem)/1.5 var(--mono);overflow-wrap:anywhere}
+.eq .line b{font-weight:500;color:var(--amber)}
+.eq p{margin:10px auto 0;color:var(--muted);font-size:.95rem}
+.cmp{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:20px}
+.cmp>*{min-width:0}
+.cmp .glass{padding:22px 24px}
+.cmp .num{font:500 clamp(1.1rem,3vw,1.5rem) var(--mono);display:block;margin:6px 0 4px;overflow-wrap:anywhere}
+.cmp .ok .num{color:var(--teal)}.cmp .bad .num{color:var(--amber2)}
+.cmp small{color:var(--muted);font-size:.9rem;line-height:1.4;display:block}
+@media(max-width:700px){.cmp{grid-template-columns:1fr}}
+
+/* licznik */
+.calc{margin-top:26px;padding:clamp(20px,4vw,34px);display:grid;grid-template-columns:1fr 1fr;gap:clamp(20px,4vw,44px)}
+.calc>*{min-width:0}
+@media(max-width:800px){.calc{grid-template-columns:1fr}}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:20px}
+.ctl{margin-bottom:18px}
+.ctl label{display:flex;justify-content:space-between;gap:10px;font:500 .78rem var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-bottom:6px}
+.ctl label b{color:var(--ink);font-weight:500}
+input[type=range]{width:100%;accent-color:var(--amber);height:28px;cursor:pointer}
+.hint{font-size:.85rem;color:var(--muted);margin:0}
+.meter{padding:22px;border-radius:26px;background:linear-gradient(180deg,rgba(0,0,0,.45),rgba(0,0,0,.2));border:1px solid var(--line);box-shadow:inset 0 2px 14px rgba(0,0,0,.5)}
+.mlabel{font:500 .74rem var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--muted);display:flex;justify-content:space-between;margin-bottom:12px}
+.odo{display:flex;align-items:center;justify-content:center;gap:4px;font-family:var(--mono);font-size:clamp(2rem,8vw,3.3rem)}
+.dg{display:inline-block;height:1.3em;width:.82em;overflow:hidden;border-radius:8px;background:#0a0e1c;border:1px solid rgba(255,255,255,.14);position:relative;box-shadow:inset 0 0 0 1px rgba(0,0,0,.6)}
+.dg::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(255,255,255,.22),transparent 45%,rgba(0,0,0,.35));pointer-events:none}
+.dg.dec{background:#38120e;color:#ffd9c4}
+.roll{display:flex;flex-direction:column;transition:transform 1s cubic-bezier(.2,.9,.2,1)}
+.roll b{height:1.3em;line-height:1.3em;text-align:center;font-weight:500}
+.odo .comma{color:var(--muted);padding:0 2px}
+.odo .u{font:500 .9rem var(--mono);color:var(--amber);margin-left:8px}
+.mini{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:16px}
+.mini>div{padding:12px 10px;border-radius:18px;background:rgba(255,255,255,.07);text-align:center;min-width:0}
+.mini b{display:block;font:500 1.05rem var(--mono);overflow-wrap:anywhere}
+.mini span{font-size:.74rem;color:var(--muted);line-height:1.3;display:block;margin-top:4px}
+.fline{font:500 .9rem/1.5 var(--mono);color:var(--teal);margin-top:16px;overflow-wrap:anywhere}
+@media(max-width:460px){.mini{grid-template-columns:1fr}}
+
+/* odczyt */
+.read{margin-top:22px;padding:24px 26px;display:grid;gap:8px}
+.read .row{display:flex;justify-content:space-between;gap:12px;font:500 .98rem var(--mono);border-bottom:1px dashed rgba(255,255,255,.18);padding-bottom:8px;flex-wrap:wrap}
+.read .row:last-child{border:0;color:var(--amber);padding-bottom:0}
+
+.sum{margin:20px 0 0;padding:0;list-style:none;display:grid;gap:12px;counter-reset:n}
+.sum li{counter-increment:n;display:flex;gap:16px;align-items:flex-start;padding:16px 20px;border-radius:24px}
+.sum li::after{display:none}
+.sum li span{flex:1;min-width:0}
+.sum li i{flex:none;width:34px;height:34px;border-radius:50%;background:linear-gradient(135deg,var(--amber),var(--amber2));color:#1a1204;display:grid;place-items:center;font:700 .9rem var(--display);font-style:normal}
+.srclist{list-style:none;margin:18px 0 0;padding:0;display:grid;gap:10px}
+.srclist li{display:grid;grid-template-columns:auto 1fr;gap:2px 14px;padding:14px 20px;border-radius:22px;min-width:0}
+.srclist .n{font:500 .9rem var(--mono);color:var(--amber);grid-row:span 2}
+.srclist a{font-weight:700;overflow-wrap:anywhere}
+.srclist em{font-style:normal;color:var(--muted);font-size:.9rem}
+sup{font:500 .62em var(--mono);color:var(--amber);line-height:0}
+footer{padding-block:34px;color:var(--muted);font-size:.85rem}
+
+/* ===== BRAMA Z LAMPĄ ===== */
+#gate{display:none;position:fixed;inset:0;z-index:100;--r:0px;--cx:50vw;--cy:230px;touch-action:none;overscroll-behavior:contain}
+html.gate #gate{display:block}
+.gate-dark{position:absolute;inset:0;background:radial-gradient(120% 80% at 50% 0%,#0d1226 0%,#04050c 70%);
+  -webkit-mask-image:radial-gradient(circle at var(--cx) var(--cy),transparent calc(var(--r) - 90px),#000 var(--r));
+  mask-image:radial-gradient(circle at var(--cx) var(--cy),transparent calc(var(--r) - 90px),#000 var(--r))}
+.gate-ring{position:absolute;inset:0;pointer-events:none;opacity:0;background:radial-gradient(circle at var(--cx) var(--cy),transparent calc(var(--r) - 150px),rgba(255,184,77,.34) calc(var(--r) - 55px),transparent calc(var(--r) + 8px))}
+#gate.running .gate-ring{opacity:1}
+.lamp-layer{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;transition:opacity .7s ease,transform .9s ease}
+.lamp-layer.leaving{opacity:0;transform:translateY(-36px)}
+#lamp{height:min(66vh,440px);width:auto;max-width:92vw;overflow:visible;flex:none}
+#lamp .cone,#lamp .halo,#lamp .bulb-on{opacity:0;transition:opacity .25s}
+#lamp.on .cone,#lamp.on .halo,#lamp.on .bulb-on{opacity:1}
+#lamp .mote{opacity:0;fill:#ffe3a3}
+#lamp.on .mote{animation:mote 7s linear infinite}
+@keyframes mote{0%{opacity:0;transform:translateY(24px)}20%{opacity:.8}100%{opacity:0;transform:translateY(-50px)}}
+#handle{cursor:grab;pointer-events:all;outline:none}
+#handle:active{cursor:grabbing}
+#handle:focus-visible .bead{stroke:var(--amber);stroke-width:3}
+.gate-copy{margin-top:auto;padding:0 20px max(30px,calc(env(safe-area-inset-bottom,0px) + 18px));text-align:center;pointer-events:auto}
+.gate-copy h2{font-size:clamp(1.1rem,3.4vw,1.6rem);color:#fff;opacity:.4;transition:opacity .4s;margin:0 auto 14px;max-width:24ch}
+#gate:has(#lamp.on) .gate-copy h2{opacity:1}
+.gate-copy p{color:#8f9bbd;font-size:.92rem;margin:0 auto 14px}
+.nudge{display:inline-block;animation:nudge 1.8s ease-in-out infinite}
+@keyframes nudge{0%,100%{transform:translateY(0)}50%{transform:translateY(6px)}}
+
+@media(prefers-reduced-motion:no-preference){
+  .orbit{animation:spin 28s linear infinite}
+  .chip span{animation:spinr 28s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  @keyframes spinr{to{transform:rotate(-360deg)}}
+  .orb{animation:breathe 4s ease-in-out infinite}
+  @keyframes breathe{0%,100%{box-shadow:inset -22px -26px 54px rgba(255,140,50,.38),0 0 70px rgba(255,190,80,.4)}50%{box-shadow:inset -22px -26px 54px rgba(255,140,50,.5),0 0 120px rgba(255,190,80,.7)}}
+  html.lit .rise{animation:rise .9s cubic-bezier(.2,.8,.2,1) both}
+  html.lit .rise:nth-child(2){animation-delay:.12s}html.lit .rise:nth-child(3){animation-delay:.24s}
+  @keyframes rise{from{transform:translateY(34px) scale(.97);opacity:.01}to{transform:none;opacity:1}}
+  .reveal{transform:translateY(34px) scale(.97);transition:transform .8s cubic-bezier(.2,.8,.2,1)}
+  .reveal.in{transform:none}
+  .card:hover,.step:hover{transform:translateY(-6px) !important}
+}
+@media(prefers-reduced-motion:reduce){.blob,.nudge{animation:none}}
+</style>
+</head>
+<body>
+
+<div class="bg" aria-hidden="true"><i class="blob b1"></i><i class="blob b2"></i><i class="blob b3"></i></div>
+
+<div id="gate" role="dialog" aria-label="Zapal światło, aby zobaczyć stronę">
+  <div class="gate-dark"></div>
+  <div class="gate-ring"></div>
+  <div class="lamp-layer" id="lampLayer">
+    <svg id="lamp" viewBox="0 0 300 440" role="img" aria-label="Lampa wisząca ze sznurkiem">
+      <defs>
+        <linearGradient id="cone" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd27a" stop-opacity=".6"/><stop offset="1" stop-color="#ffd27a" stop-opacity="0"/></linearGradient>
+        <radialGradient id="halo"><stop offset="0" stop-color="#ffe6a8" stop-opacity=".95"/><stop offset=".35" stop-color="#ffb347" stop-opacity=".38"/><stop offset="1" stop-color="#ffb347" stop-opacity="0"/></radialGradient>
+        <linearGradient id="shade" x1="0" x2="1"><stop offset="0" stop-color="#232a46"/><stop offset=".45" stop-color="#5d6a9a"/><stop offset="1" stop-color="#1f2540"/></linearGradient>
+        <radialGradient id="boff" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#8f99ba"/><stop offset="1" stop-color="#232a48"/></radialGradient>
+        <radialGradient id="bon" cx=".4" cy=".35" r=".75"><stop offset="0" stop-color="#fffdf0"/><stop offset=".55" stop-color="#ffd86e"/><stop offset="1" stop-color="#ff9a33"/></radialGradient>
+        <radialGradient id="bead" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#ffffff"/><stop offset=".5" stop-color="#b5d0ff" stop-opacity=".85"/><stop offset="1" stop-color="#5873b8"/></radialGradient>
+      </defs>
+      <polygon class="cone" points="100,230 200,230 350,440 -50,440" fill="url(#cone)"/>
+      <circle class="halo" cx="150" cy="238" r="150" fill="url(#halo)"/>
+      <circle class="mote" cx="130" cy="300" r="1.8"/><circle class="mote" cx="172" cy="330" r="1.4" style="animation-delay:-2s"/>
+      <circle class="mote" cx="110" cy="360" r="1.6" style="animation-delay:-4s"/><circle class="mote" cx="198" cy="290" r="1.5" style="animation-delay:-1s"/>
+      <circle class="mote" cx="150" cy="380" r="1.3" style="animation-delay:-5s"/><circle class="mote" cx="224" cy="370" r="1.7" style="animation-delay:-3s"/>
+      <line x1="150" y1="-400" x2="150" y2="150" stroke="#39426a" stroke-width="2"/>
+      <rect x="140" y="146" width="20" height="16" rx="4" fill="#39426a"/>
+      <path d="M84 226 Q84 160 150 160 Q216 160 216 226 Q150 238 84 226 Z" fill="url(#shade)"/>
+      <path d="M96 218 Q100 176 132 166" fill="none" stroke="rgba(255,255,255,.3)" stroke-width="3" stroke-linecap="round"/>
+      <circle id="bulb" cx="150" cy="238" r="20" fill="url(#boff)"/>
+      <circle class="bulb-on" cx="150" cy="238" r="20" fill="url(#bon)"/>
+      <line id="cord" x1="190" y1="224" x2="190" y2="330" stroke="#9aa6c8" stroke-width="2.2" stroke-linecap="round"/>
+      <g id="handle" tabindex="0" role="button" aria-label="Sznurek lampy. Pociągnij w dół albo naciśnij Enter, aby zapalić światło">
+        <circle cx="190" cy="334" r="30" fill="transparent"/>
+        <rect x="187" y="326" width="6" height="8" rx="2" fill="#7f8db8"/>
+        <circle class="bead" cx="190" cy="342" r="9.5" fill="url(#bead)" stroke="rgba(255,255,255,.55)" stroke-width="1.2"/>
+      </g>
+    </svg>
+    <div class="gate-copy">
+      <h2>Skąd na rachunku za prąd bierze się kWh?</h2>
+      <p><span class="nudge">↓</span> Pociągnij za sznurek lampy</p>
+      <button class="btn" id="lightBtn" type="button">Zapal światło</button>
+    </div>
+  </div>
+</div>
+
+<div id="page">
+<div class="wrap">
+  <header class="bar glass">
+    <div class="brand"><i></i>Licznik kWh</div>
+    <button class="btn" id="offBtn" type="button">Zgaś światło</button>
+  </header>
+</div>
+
+<main>
+<section class="hero">
+  <div class="wrap grid">
+    <div>
+      <span class="eyebrow rise">Fizyka · prąd elektryczny</span>
+      <h1 class="rise">Skąd na rachunku za prąd bierze się <em class="hl">kWh</em>?</h1>
+      <p class="lead rise">Rachunek podaje zużycie w kilowatogodzinach. To nie jest moc. To energia, czyli moc urządzenia pomnożona przez czas jego pracy.</p>
+      <span class="topic glass">praca · moc prądu · energia elektryczna</span>
+    </div>
+    <div class="orbwrap" aria-hidden="true">
+      <div class="orbit">
+        <div class="chip c1"><span>V</span></div><div class="chip c2"><span>A</span></div><div class="chip c3"><span>s</span></div>
+      </div>
+      <div class="orb"><div><b>1 kWh</b><small>= 3,6 MJ</small></div></div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <span class="eyebrow">Trzy wielkości</span>
+    <h2>Praca, moc i czas</h2>
+    <p class="lead">Gdy prąd płynie przez odbiornik, napięcie wykonuje pracę przeniesienia ładunku. Ta praca jest energią pobraną z sieci. <sup>[1]</sup></p>
+    <div class="three">
+      <div class="glass card">
+        <span class="sym">W</span><span class="unit">praca = energia · dżul (J)</span>
+        <p>Energia przekazana odbiornikowi przez przepływający prąd.</p>
+        <span class="f">W = U · I · t</span>
+      </div>
+      <div class="glass card">
+        <span class="sym">P</span><span class="unit">moc · wat (W)</span>
+        <p>Jak szybko odbiornik pobiera energię. 1 wat to 1 dżul na sekundę.</p>
+        <span class="f">P = W / t = U · I</span>
+      </div>
+      <div class="glass card">
+        <span class="sym">t</span><span class="unit">czas · sekunda (s), godzina (h)</span>
+        <p>Przy tej samej mocy dłuższa praca urządzenia oznacza więcej pobranej energii.</p>
+        <span class="f">W = P · t</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <span class="eyebrow">Skąd się bierze jednostka</span>
+    <h2>Jedna kilowatogodzina krok po kroku</h2>
+    <div class="steps">
+      <div class="glass step"><h3>Weź urządzenie 1 kW</h3><p>Grzejnik o mocy 1000 W pobiera 1000 dżuli na sekundę.</p><span class="big">P = 1000 W</span></div>
+      <div class="glass step"><h3>Włącz je na godzinę</h3><p>Jedna godzina to 3600 sekund pracy.</p><span class="big">t = 3600 s</span></div>
+      <div class="glass step"><h3>Policz energię</h3><p>Pomnóż moc przez czas. Wynik to jedna kilowatogodzina. <sup>[1][2]</sup></p><span class="big">W = 1000 · 3600 = 3 600 000 J</span></div>
+    </div>
+    <div class="glass eq">
+      <div class="line"><b>1 kWh</b> = 1000 W · 3600 s = <b>3,6 MJ</b></div>
+      <p>Kilowat (kW) to moc, czyli tempo. Kilowatogodzina (kWh) to energia, czyli tempo razy czas.</p>
+    </div>
+    <div class="cmp">
+      <div class="glass ok"><h3>Lampa LED 12 W, cały miesiąc</h3><span class="num">8,64 kWh</span><small>12 W · 24 h · 30 dni = 8,64 kWh. Taką liczbę odczytasz z licznika.</small></div>
+      <div class="glass bad"><h3>Ta sama energia w dżulach</h3><span class="num">31 104 000 J</span><small>Poprawnie, ale niewygodnie. Dlatego rachunki liczy się w kWh. <sup>[2]</sup></small></div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <span class="eyebrow">Policz sam</span>
+    <h2>Licznik energii</h2>
+    <p class="lead">Wybierz urządzenie albo ustaw własną moc i czas pracy. Cyfry licznika obracają się jak w prawdziwym liczniku.</p>
+    <div class="glass calc">
+      <div>
+        <div class="chips" id="chips" role="group" aria-label="Przykładowe urządzenia"></div>
+        <div class="ctl"><label for="pw">Moc urządzenia <b id="pwo"></b></label><input id="pw" type="range" min="1" max="3000" step="1" value="2000"></div>
+        <div class="ctl"><label for="hr">Czas pracy dziennie <b id="hro"></b></label><input id="hr" type="range" min="0" max="24" step="0.5" value="0.5"></div>
+        <div class="ctl"><label for="pr">Cena 1 kWh <b id="pro"></b></label><input id="pr" type="range" min="0.2" max="2" step="0.05" value="1"></div>
+        <p class="hint">Moce urządzeń są przykładowe, a cena umowna. Wpisz swoją z rachunku. Miesiąc liczymy jako 30 dni.</p>
+      </div>
+      <div>
+        <div class="meter" role="group" aria-label="Zużycie energii w miesiącu">
+          <div class="mlabel"><span>Zużycie w miesiącu</span><span id="live" aria-live="polite"></span></div>
+          <div class="odo" id="odo"></div>
+          <div class="mini">
+            <div><b id="o1">–</b><span>kWh dziennie</span></div>
+            <div><b id="o2">–</b><span>koszt w miesiącu</span></div>
+            <div><b id="o3">–</b><span>energia w MJ</span></div>
+          </div>
+        </div>
+        <p class="fline" id="fl"></p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <span class="eyebrow">Jak czytać licznik</span>
+    <h2>Rachunek to różnica odczytów</h2>
+    <p class="lead">Licznik w domu cały czas sumuje pobraną energię. Zużycie to różnica dwóch odczytów, a koszt to zużycie razy cena jednej kilowatogodziny.</p>
+    <div class="glass read" aria-label="Przykład liczbowy">
+      <div class="row"><span>stan końcowy</span><span>12 525 kWh</span></div>
+      <div class="row"><span>stan początkowy</span><span>12 345 kWh</span></div>
+      <div class="row"><span>zużycie</span><span>180 kWh</span></div>
+      <div class="row"><span>koszt = zużycie · cena</span><span>180 kWh · cena 1 kWh</span></div>
+    </div>
+    <p class="hint" style="margin-top:12px">Przykład liczbowy do ćwiczeń, nie prawdziwy rachunek.</p>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <span class="eyebrow">Podsumowanie</span>
+    <h2>Najważniejsze wnioski</h2>
+    <ul class="sum">
+      <li class="glass"><i>1</i><span>Praca prądu to W = U · I · t, a moc to P = U · I.</span></li>
+      <li class="glass"><i>2</i><span>Energia to moc razy czas: W = P · t.</span></li>
+      <li class="glass"><i>3</i><span>1 kWh = 1000 W · 3600 s = 3,6 MJ.</span></li>
+      <li class="glass"><i>4</i><span>Rachunek liczy energię w kWh, bo to wygodniejsze niż miliony dżuli.</span></li>
+    </ul>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <span class="eyebrow">Bibliografia</span>
+    <h2>Źródła</h2>
+    <ol class="srclist">
+      <li class="glass"><span class="n">[1]</span><a href="https://zpe.gov.pl/a/praca-pradu-elektrycznego/D18Yl7l9I" target="_blank" rel="noopener">Zintegrowana Platforma Edukacyjna, Praca prądu elektrycznego</a><em>wzory W = U·I·t i W = P·t, zależność 1 kWh = 3,6 MJ</em></li>
+      <li class="glass"><span class="n">[2]</span><a href="https://en.wikipedia.org/wiki/Kilowatt-hour" target="_blank" rel="noopener">Wikipedia, Kilowatt-hour</a><em>definicja kWh, użycie w rachunkach, przykłady domowe</em></li>
+    </ol>
+  </div>
+</section>
+</main>
+<footer><div class="wrap">Referat z fizyki, semestr jesienno-zimowy. Wartości liczbowe w kalkulatorze są przykładowe.</div></footer>
+</div>
+
+<script>
+(function(){
+  var root=document.documentElement,
+      reduce=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var gate=document.getElementById('gate'),lamp=document.getElementById('lamp'),layer=document.getElementById('lampLayer'),
+      handle=document.getElementById('handle'),cord=document.getElementById('cord'),bulb=document.getElementById('bulb'),
+      page=document.getElementById('page'),lightBtn=document.getElementById('lightBtn'),offBtn=document.getElementById('offBtn');
+  var state='off',dy=0,vy=0,sway=0,dragging=false,raf=0,startY=0,startX=0,PULL=40,ctx=null;
+  page.setAttribute('inert','');
+
+  function scale(){return (lamp.getBoundingClientRect().height/440)||1}
+  function draw(){cord.setAttribute('x2',190+sway);cord.setAttribute('y2',330+dy);handle.setAttribute('transform','translate('+sway+' '+dy+')')}
+  function spring(){
+    cancelAnimationFrame(raf);
+    if(reduce){dy=0;vy=0;sway=0;draw();return}
+    var last=performance.now();
+    (function step(t){
+      var d=Math.min(.033,Math.max(0,(t-last)/1000));last=t;
+      vy+=(-260*dy-8*vy)*d;dy+=vy*d;sway=Math.max(-10,Math.min(10,-vy*.03));draw();
+      if(Math.abs(dy)>.1||Math.abs(vy)>.5)raf=requestAnimationFrame(step);else{dy=0;vy=0;sway=0;draw()}
+    })(last);
+  }
+  function click(){
+    try{
+      var C=window.AudioContext||window.webkitAudioContext;if(!C)return;
+      ctx=ctx||new C();var n=Math.floor(ctx.sampleRate*.05),b=ctx.createBuffer(1,n,ctx.sampleRate),d=b.getChannelData(0);
+      for(var i=0;i<n;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/n,4);
+      var s=ctx.createBufferSource(),g=ctx.createGain();g.gain.value=.3;s.buffer=b;s.connect(g);g.connect(ctx.destination);s.start();
+    }catch(e){}
+  }
+  function ease(p){return p<.5?4*p*p*p:1-Math.pow(-2*p+2,3)/2}
+  function run(from,to,ms,end){
+    var t0=performance.now();
+    (function f(t){var p=Math.min(1,Math.max(0,(t-t0)/ms));gate.style.setProperty('--r',(from+(to-from)*ease(p))+'px');
+      if(p<1)requestAnimationFrame(f);else if(end)end()})(t0);
+  }
+  function center(){
+    var r=bulb.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2,W=innerWidth,H=innerHeight;
+    gate.style.setProperty('--cx',cx+'px');gate.style.setProperty('--cy',cy+'px');
+    return Math.hypot(Math.max(cx,W-cx),Math.max(cy,H-cy))+160;
+  }
+  function flicker(done){
+    if(reduce){lamp.classList.add('on');done();return}
+    [[0,1],[90,0],[170,1],[250,0],[330,1]].forEach(function(s){setTimeout(function(){lamp.classList.toggle('on',!!s[1])},s[0])});
+    setTimeout(done,640);
+  }
+  function finish(){
+    state='open';root.classList.remove('gate');root.classList.add('lit');page.removeAttribute('inert');
+    gate.classList.remove('running');window.scrollTo(0,0);
+  }
+  function reveal(){
+    var R=center();gate.classList.add('running');
+    if(reduce){finish();return}
+    setTimeout(function(){layer.classList.add('leaving')},500);
+    run(0,R,1700,finish);
+  }
+  function turnOn(){
+    if(state!=='off')return;state='revealing';click();flicker(reveal);
+  }
+  function lightsOff(){
+    if(state!=='open')return;state='closing';
+    window.scrollTo(0,0);root.classList.remove('lit');root.classList.add('gate');page.setAttribute('inert','');
+    lamp.classList.remove('on');
+    var R=center();gate.classList.add('running');
+    function done(){gate.classList.remove('running');state='off'}
+    layer.classList.remove('leaving');
+    if(reduce){gate.style.setProperty('--r','0px');done();return}
+    run(R,0,1000,done);
+  }
+  function autoPull(){
+    if(state!=='off')return;
+    dy=60;vy=0;draw();
+    setTimeout(function(){vy=60;spring();turnOn()},reduce?0:160);
+  }
+
+  handle.addEventListener('pointerdown',function(e){
+    if(state!=='off')return;dragging=true;cancelAnimationFrame(raf);startY=e.clientY;startX=e.clientX;
+    try{handle.setPointerCapture(e.pointerId)}catch(_){}
+    e.preventDefault();
+  });
+  handle.addEventListener('pointermove',function(e){
+    if(!dragging)return;var s=scale(),raw=(e.clientY-startY)/s;
+    dy=raw<=0?0:(raw<=60?raw:60+(raw-60)*.25);dy=Math.min(dy,85);
+    sway=Math.max(-10,Math.min(10,(e.clientX-startX)/s*.3));draw();
+  });
+  function release(){
+    if(!dragging)return;dragging=false;
+    var pulled=dy>=PULL;if(pulled)vy=60;spring();if(pulled)turnOn();
+  }
+  handle.addEventListener('pointerup',release);
+  handle.addEventListener('pointercancel',release);
+  handle.addEventListener('keydown',function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();autoPull()}});
+  lightBtn.addEventListener('click',autoPull);
+  offBtn.addEventListener('click',lightsOff);
+
+  /* połysk szkła za kursorem */
+  document.addEventListener('pointermove',function(e){
+    var g=e.target.closest&&e.target.closest('.glass');if(!g)return;
+    var r=g.getBoundingClientRect();g.style.setProperty('--mx',(e.clientX-r.left)+'px');g.style.setProperty('--my',(e.clientY-r.top)+'px');
+  },{passive:true});
+
+  /* wejście elementów przy przewijaniu */
+  if(!reduce&&'IntersectionObserver' in window){
+    var els=document.querySelectorAll('.card,.step,.eq,.cmp>div,.calc,.read,.sum li,.srclist li');
+    els.forEach(function(e,i){e.classList.add('reveal');e.style.transitionDelay=(i%3)*90+'ms'});
+    var io=new IntersectionObserver(function(en){en.forEach(function(x){if(x.isIntersecting){x.target.classList.add('in');io.unobserve(x.target)}})},{threshold:.12});
+    els.forEach(function(e){io.observe(e)});
+  }
+})();
+
+/* kalkulator i licznik z obracanymi cyframi */
+(function(){
+  var presets=[{n:'Żarówka LED',w:12,h:5},{n:'Laptop',w:60,h:6},{n:'Telewizor',w:100,h:4},{n:'Grzejnik',w:1000,h:3},{n:'Czajnik',w:2000,h:.5}];
+  var pw=document.getElementById('pw'),hr=document.getElementById('hr'),pr=document.getElementById('pr'),
+      chips=document.getElementById('chips'),odo=document.getElementById('odo');
+  function f(n,d){return n.toLocaleString('pl-PL',{minimumFractionDigits:d,maximumFractionDigits:d})}
+  var cols=[];
+  for(var i=0;i<6;i++){
+    if(i===4){var c=document.createElement('span');c.className='comma';c.textContent=',';odo.appendChild(c)}
+    var dg=document.createElement('span');dg.className='dg'+(i>=4?' dec':'');
+    var roll=document.createElement('span');roll.className='roll';
+    for(var k=0;k<10;k++){var b=document.createElement('b');b.textContent=k;roll.appendChild(b)}
+    dg.appendChild(roll);odo.appendChild(dg);cols.push(roll);
+  }
+  var u=document.createElement('span');u.className='u';u.textContent='kWh';odo.appendChild(u);
+  presets.forEach(function(p,i){
+    var b=document.createElement('button');b.type='button';b.className='btn';b.textContent=p.n+' · '+p.w+' W';b.setAttribute('aria-pressed','false');
+    b.addEventListener('click',function(){pw.value=p.w;hr.value=p.h;mark(i);update()});
+    chips.appendChild(b);
+  });
+  function mark(i){Array.prototype.forEach.call(chips.children,function(c,j){c.setAttribute('aria-pressed',j===i?'true':'false')})}
+  function update(){
+    var P=+pw.value,h=+hr.value,pc=+pr.value,kW=P/1000,day=kW*h,mon=day*30,cost=mon*pc;
+    document.getElementById('pwo').textContent=f(P,0)+' W';
+    document.getElementById('hro').textContent=f(h,1)+' h';
+    document.getElementById('pro').textContent=f(pc,2)+' zł';
+    document.getElementById('o1').textContent=f(day,2);
+    document.getElementById('o2').textContent=f(cost,2)+' zł';
+    document.getElementById('o3').textContent=f(mon*3.6,1);
+    document.getElementById('fl').textContent='E = P · t = '+f(kW,3)+' kW · '+f(h,1)+' h = '+f(day,2)+' kWh dziennie';
+    var s=String(Math.round(Math.min(9999.99,mon)*100)).padStart(6,'0');
+    cols.forEach(function(r,i){r.style.transform='translateY(-'+(+s[i]*1.3)+'em)'});
+    document.getElementById('live').textContent=f(mon,2)+' kWh';
+  }
+  [pw,hr,pr].forEach(function(el){el.addEventListener('input',function(){if(el!==pr)mark(-1);update()})});
+  mark(4);update();
+})();
+</script>
+
+</body>
+</html>
